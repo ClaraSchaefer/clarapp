@@ -8,6 +8,8 @@ import {
 import './App.css'
 
 const storageKey = 'clarapp.tasks'
+const trackerItemsStorageKey = 'clarapp.tracker-items'
+const trackerValuesStorageKey = 'clarapp.tracker-values'
 
 type TaskCategory = 'Uni' | 'Haushalt' | 'Freunde' | 'Sonstiges'
 type DueDateFilter = 'all' | 'today' | 'week' | 'month'
@@ -33,6 +35,22 @@ const weekDays = [
 type TaskCompletion = {
   scheduledDate: string
   completedOn: string
+}
+
+type TrackerItemKind = 'boolean' | 'scale'
+
+type TrackerItem = {
+  id: number
+  name: string
+  kind: TrackerItemKind
+  minValue: number | null
+  maxValue: number | null
+}
+
+type DailyTrackerValue = {
+  trackerItemId: number
+  date: string
+  value: boolean | number
 }
 
 type Task = {
@@ -143,22 +161,146 @@ function normalizeTask(value: unknown): Task | null {
   }
 }
 
-function parseTaskExport(value: unknown): Task[] | null {
+type ParsedBackup = {
+  tasks: Task[]
+  trackerItems: TrackerItem[]
+  trackerValues: DailyTrackerValue[]
+}
+
+function normalizeTrackerItem(value: unknown): TrackerItem | null {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('id' in value) ||
+    typeof value.id !== 'number' ||
+    !('name' in value) ||
+    typeof value.name !== 'string' ||
+    !('kind' in value) ||
+    (value.kind !== 'boolean' && value.kind !== 'scale')
+  ) {
+    return null
+  }
+
+  if (value.kind === 'boolean') {
+    return {
+      id: value.id,
+      name: value.name,
+      kind: 'boolean',
+      minValue: null,
+      maxValue: null,
+    }
+  }
+
+  if (
+    !('minValue' in value) ||
+    typeof value.minValue !== 'number' ||
+    !('maxValue' in value) ||
+    typeof value.maxValue !== 'number' ||
+    value.minValue >= value.maxValue
+  ) {
+    return null
+  }
+
+  return {
+    id: value.id,
+    name: value.name,
+    kind: 'scale',
+    minValue: value.minValue,
+    maxValue: value.maxValue,
+  }
+}
+
+function normalizeTrackerValue(value: unknown): DailyTrackerValue | null {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('trackerItemId' in value) ||
+    typeof value.trackerItemId !== 'number' ||
+    !('date' in value) ||
+    typeof value.date !== 'string' ||
+    !('value' in value) ||
+    (typeof value.value !== 'boolean' && typeof value.value !== 'number')
+  ) {
+    return null
+  }
+
+  return {
+    trackerItemId: value.trackerItemId,
+    date: value.date,
+    value: value.value,
+  }
+}
+
+function parseTaskExport(value: unknown): ParsedBackup | null {
   if (
     typeof value === 'object' &&
     value !== null &&
     'version' in value &&
-    (value.version === 1 || value.version === 2 || value.version === 3) &&
+    (value.version === 1 ||
+      value.version === 2 ||
+      value.version === 3 ||
+      value.version === 4) &&
     'tasks' in value &&
     Array.isArray(value.tasks)
   ) {
+    const rawTrackerItems = 'trackerItems' in value ? value.trackerItems : []
+    const rawTrackerValues = 'trackerValues' in value ? value.trackerValues : []
+    if (!Array.isArray(rawTrackerItems) || !Array.isArray(rawTrackerValues)) {
+      return null
+    }
+
     const tasks = value.tasks.map(normalizeTask)
-    return tasks.every((task) => task !== null)
-      ? tasks.filter((task): task is Task => task !== null)
-      : null
+    const trackerItems = rawTrackerItems.map(normalizeTrackerItem)
+    const trackerValues = rawTrackerValues.map(normalizeTrackerValue)
+    if (
+      tasks.some((task) => task === null) ||
+      trackerItems.some((item) => item === null) ||
+      trackerValues.some((trackerValue) => trackerValue === null)
+    ) {
+      return null
+    }
+
+    return {
+      tasks: tasks.filter((task): task is Task => task !== null),
+      trackerItems: trackerItems.filter(
+        (item): item is TrackerItem => item !== null,
+      ),
+      trackerValues: trackerValues.filter(
+        (trackerValue): trackerValue is DailyTrackerValue =>
+          trackerValue !== null,
+      ),
+    }
   }
 
   return null
+}
+
+function loadTrackerItems(): TrackerItem[] {
+  try {
+    const savedItems = window.localStorage.getItem(trackerItemsStorageKey)
+    if (savedItems === null) return []
+    const parsedItems: unknown = JSON.parse(savedItems)
+    if (!Array.isArray(parsedItems)) return []
+    return parsedItems
+      .map(normalizeTrackerItem)
+      .filter((item): item is TrackerItem => item !== null)
+  } catch {
+    return []
+  }
+}
+
+function loadTrackerValues(): DailyTrackerValue[] {
+  try {
+    const savedValues = window.localStorage.getItem(trackerValuesStorageKey)
+    if (savedValues === null) return []
+    const parsedValues: unknown = JSON.parse(savedValues)
+    if (!Array.isArray(parsedValues)) return []
+    return parsedValues
+      .map(normalizeTrackerValue)
+      .filter((value): value is DailyTrackerValue => value !== null)
+  } catch {
+    return []
+  }
 }
 
 function formatDueDate(value: string) {
@@ -196,6 +338,10 @@ function repeatDescription(days: number[] | null) {
 function App() {
   const [activePage, setActivePage] = useState<Page>('home')
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
+  const [trackerItems, setTrackerItems] =
+    useState<TrackerItem[]>(loadTrackerItems)
+  const [trackerValues, setTrackerValues] =
+    useState<DailyTrackerValue[]>(loadTrackerValues)
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskCategory, setNewTaskCategory] = useState<TaskCategory>('Sonstiges')
   const [newTaskDifficulty, setNewTaskDifficulty] = useState(3)
@@ -211,6 +357,12 @@ function App() {
   const [recurringDays, setRecurringDays] = useState<number[]>(
     weekDays.map((day) => day.value),
   )
+  const [isTrackerItemFormOpen, setIsTrackerItemFormOpen] = useState(false)
+  const [trackerItemName, setTrackerItemName] = useState('')
+  const [trackerItemKind, setTrackerItemKind] =
+    useState<TrackerItemKind>('boolean')
+  const [trackerMinValue, setTrackerMinValue] = useState('1')
+  const [trackerMaxValue, setTrackerMaxValue] = useState('10')
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [selectedCategories, setSelectedCategories] =
@@ -268,6 +420,20 @@ function App() {
   useEffect(() => {
     window.localStorage.setItem(storageKey, JSON.stringify(tasks))
   }, [tasks])
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      trackerItemsStorageKey,
+      JSON.stringify(trackerItems),
+    )
+  }, [trackerItems])
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      trackerValuesStorageKey,
+      JSON.stringify(trackerValues),
+    )
+  }, [trackerValues])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -370,6 +536,48 @@ function App() {
     setIsRecurringFormOpen(false)
   }
 
+  function handleTrackerItemSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmedName = trackerItemName.trim()
+    const minValue = Number(trackerMinValue)
+    const maxValue = Number(trackerMaxValue)
+    if (trimmedName.length === 0) return
+    if (trackerItemKind === 'scale' && minValue >= maxValue) return
+
+    setTrackerItems((currentItems) => [
+      ...currentItems,
+      {
+        id: Date.now(),
+        name: trimmedName,
+        kind: trackerItemKind,
+        minValue: trackerItemKind === 'scale' ? minValue : null,
+        maxValue: trackerItemKind === 'scale' ? maxValue : null,
+      },
+    ])
+    setTrackerItemName('')
+    setTrackerItemKind('boolean')
+    setTrackerMinValue('1')
+    setTrackerMaxValue('10')
+    setIsTrackerItemFormOpen(false)
+  }
+
+  function cancelTrackerItemForm() {
+    setTrackerItemName('')
+    setTrackerItemKind('boolean')
+    setTrackerMinValue('1')
+    setTrackerMaxValue('10')
+    setIsTrackerItemFormOpen(false)
+  }
+
+  function deleteTrackerItem(trackerItemId: number) {
+    setTrackerItems((currentItems) =>
+      currentItems.filter((item) => item.id !== trackerItemId),
+    )
+    setTrackerValues((currentValues) =>
+      currentValues.filter((value) => value.trackerItemId !== trackerItemId),
+    )
+  }
+
   function deleteTask(taskId: number) {
     setTasks((currentTasks) =>
       currentTasks.filter((task) => task.id !== taskId),
@@ -395,9 +603,11 @@ function App() {
 
   function exportTasks() {
     const exportData = {
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       tasks,
+      trackerItems,
+      trackerValues,
     }
     const file = new Blob([JSON.stringify(exportData, null, 2)], {
       type: 'application/json',
@@ -405,7 +615,7 @@ function App() {
     const downloadUrl = URL.createObjectURL(file)
     const link = document.createElement('a')
     link.href = downloadUrl
-    link.download = `clarapp-tasks-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `clarapp-backup-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
   }
@@ -427,7 +637,10 @@ function App() {
         return
       }
 
-      const importedTasks = parsedExports.flatMap((tasks) => tasks ?? [])
+      const backups = parsedExports.filter(
+        (backup): backup is ParsedBackup => backup !== null,
+      )
+      const importedTasks = backups.flatMap((backup) => backup.tasks)
       const firstNewId =
         Math.max(Date.now(), ...tasks.map((task) => task.id)) + 1
       const tasksToAdd = importedTasks.map((task, index) => ({
@@ -435,9 +648,34 @@ function App() {
         id: firstNewId + index,
       }))
 
+      let nextTrackerItemId =
+        Math.max(Date.now(), ...trackerItems.map((item) => item.id)) + 1
+      const trackerItemsToAdd: TrackerItem[] = []
+      const trackerValuesToAdd: DailyTrackerValue[] = []
+      for (const backup of backups) {
+        const idMap = new Map<number, number>()
+        for (const item of backup.trackerItems) {
+          const newId = nextTrackerItemId
+          nextTrackerItemId += 1
+          idMap.set(item.id, newId)
+          trackerItemsToAdd.push({ ...item, id: newId })
+        }
+        for (const value of backup.trackerValues) {
+          const trackerItemId = idMap.get(value.trackerItemId)
+          if (trackerItemId !== undefined) {
+            trackerValuesToAdd.push({ ...value, trackerItemId })
+          }
+        }
+      }
+
       setTasks((currentTasks) => [...currentTasks, ...tasksToAdd])
+      setTrackerItems((currentItems) => [...currentItems, ...trackerItemsToAdd])
+      setTrackerValues((currentValues) => [
+        ...currentValues,
+        ...trackerValuesToAdd,
+      ])
       setImportMessage(
-        `${importedTasks.length} Aufgaben aus ${files.length} Datei(en) hinzugefügt.`,
+        `${importedTasks.length} Aufgaben und ${trackerItemsToAdd.length} Tracker aus ${files.length} Datei(en) hinzugefügt.`,
       )
     } catch {
       setImportMessage('Die Datei konnte nicht gelesen werden.')
@@ -1012,9 +1250,115 @@ function App() {
             <p className="eyebrow">Deine Entwicklung</p>
             <h1 id="tracker-title">Tracker</h1>
             <p className="intro">
-              Lege wiederkehrende Aufgaben an. Sie erscheinen in To-dos nur an
-              den ausgewählten Tagen.
+              Füge selbst Tracking-Werte oder wiederkehrende Aufgaben hinzu.
+              Tracking-Werte erscheinen nicht in deinen To-dos.
             </p>
+
+            <section className="task-section" aria-labelledby="tracker-only-title">
+              <h2 id="tracker-only-title">Nur Tracking</h2>
+              {!isTrackerItemFormOpen ? (
+                <button
+                  className="new-task-button"
+                  type="button"
+                  onClick={() => setIsTrackerItemFormOpen(true)}
+                >
+                  Tracking-Eintrag hinzufügen
+                </button>
+              ) : (
+                <form className="recurring-task-form" onSubmit={handleTrackerItemSubmit}>
+                  <label className="edit-title-label" htmlFor="tracker-item-name">
+                    Name
+                    <input
+                      id="tracker-item-name"
+                      type="text"
+                      value={trackerItemName}
+                      onChange={(event) => setTrackerItemName(event.target.value)}
+                      placeholder="Zum Beispiel: Mood oder Schlaf"
+                      maxLength={80}
+                      required
+                      autoFocus
+                    />
+                  </label>
+                  <div className="task-details-form">
+                    <label htmlFor="tracker-item-kind">
+                      Art
+                      <select
+                        id="tracker-item-kind"
+                        value={trackerItemKind}
+                        onChange={(event) =>
+                          setTrackerItemKind(event.target.value as TrackerItemKind)
+                        }
+                      >
+                        <option value="boolean">Erledigt / nicht erledigt</option>
+                        <option value="scale">Zahlenwert / Spektrum</option>
+                      </select>
+                    </label>
+                    {trackerItemKind === 'scale' && (
+                      <>
+                        <label htmlFor="tracker-min-value">
+                          Minimalwert
+                          <input
+                            id="tracker-min-value"
+                            type="number"
+                            step="any"
+                            value={trackerMinValue}
+                            onChange={(event) => setTrackerMinValue(event.target.value)}
+                            required
+                          />
+                        </label>
+                        <label htmlFor="tracker-max-value">
+                          Maximalwert
+                          <input
+                            id="tracker-max-value"
+                            type="number"
+                            step="any"
+                            value={trackerMaxValue}
+                            onChange={(event) => setTrackerMaxValue(event.target.value)}
+                            required
+                          />
+                        </label>
+                      </>
+                    )}
+                  </div>
+                  {trackerItemKind === 'scale' && Number(trackerMinValue) >= Number(trackerMaxValue) && (
+                    <p className="import-message" role="alert">
+                      Der Minimalwert muss kleiner als der Maximalwert sein.
+                    </p>
+                  )}
+                  <div className="task-form-actions">
+                    <button
+                      type="submit"
+                      disabled={trackerItemKind === 'scale' && Number(trackerMinValue) >= Number(trackerMaxValue)}
+                    >
+                      Tracking-Eintrag speichern
+                    </button>
+                    <button className="cancel-button" type="button" onClick={cancelTrackerItemForm}>
+                      Abbrechen
+                    </button>
+                  </div>
+                </form>
+              )}
+              {trackerItems.length === 0 ? (
+                <p className="empty-state">Du hast noch keine eigenen Tracking-Einträge angelegt.</p>
+              ) : (
+                <ul className="task-list">
+                  {trackerItems.map((item) => (
+                    <li className="task-row" key={item.id}>
+                      <div className="task-content">
+                        <strong>{item.name}</strong>
+                        <div className="task-meta">
+                          <span>{item.kind === 'boolean' ? 'Erledigt / nicht erledigt' : `Spektrum ${item.minValue} bis ${item.maxValue}`}</span>
+                          <span>Nur Tracking</span>
+                        </div>
+                      </div>
+                      <button className="delete-button" type="button" onClick={() => deleteTrackerItem(item.id)}>
+                        Löschen
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
             {!isRecurringFormOpen ? (
               <button
