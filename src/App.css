@@ -253,6 +253,7 @@
 }
 
 .filter-option {
+  position: relative;
   padding: 6px 10px;
   border: 1px solid #cbd5e1;
   border-radius: 999px;
@@ -261,6 +262,17 @@
     background-color 120ms ease,
     border-color 120ms ease,
     color 120ms ease;
+}
+
+.filter-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .filter-option:hover {
