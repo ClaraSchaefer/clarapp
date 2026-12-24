@@ -156,6 +156,46 @@
   background: #1d4ed8;
 }
 
+.new-task-button,
+.task-form-actions button {
+  padding: 11px 15px;
+  border: 0;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.new-task-button:hover,
+.task-form-actions button:hover {
+  background: #1d4ed8;
+}
+
+.task-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.task-form-actions .cancel-button {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+}
+
+.task-form-actions .cancel-button:hover {
+  background: #f8fafc;
+}
+
+.new-task-button:focus-visible,
+.task-form-actions button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .task-section {
   margin-top: 36px;
 }

@@ -127,6 +127,7 @@ function App() {
   const [newTaskDifficulty, setNewTaskDifficulty] = useState(3)
   const [newTaskPlannedMinutes, setNewTaskPlannedMinutes] = useState('')
   const [newTaskDueDate, setNewTaskDueDate] = useState('')
+  const [isTaskFormOpen, setIsTaskFormOpen] = useState(false)
   const [importMessage, setImportMessage] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
 
@@ -158,6 +159,16 @@ function App() {
     setNewTaskDifficulty(3)
     setNewTaskPlannedMinutes('')
     setNewTaskDueDate('')
+    setIsTaskFormOpen(false)
+  }
+
+  function cancelTaskForm() {
+    setNewTaskTitle('')
+    setNewTaskCategory('Sonstiges')
+    setNewTaskDifficulty(3)
+    setNewTaskPlannedMinutes('')
+    setNewTaskDueDate('')
+    setIsTaskFormOpen(false)
   }
 
   function toggleTask(taskId: number) {
@@ -301,77 +312,97 @@ function App() {
             <h1 id="page-title">Meine Aufgaben</h1>
             <p className="intro">Was möchtest du heute erledigen?</p>
 
-            <form className="task-form" onSubmit={handleSubmit}>
-              <label htmlFor="new-task">Neue Aufgabe</label>
-              <div className="form-controls">
-                <input
-                  id="new-task"
-                  type="text"
-                  value={newTaskTitle}
-                  onChange={(event) => setNewTaskTitle(event.target.value)}
-                  placeholder="Zum Beispiel: eine Pause machen"
-                  maxLength={120}
-                  required
-                />
-                <button type="submit">Hinzufügen</button>
-              </div>
-              <div className="task-details-form">
-                <label htmlFor="new-task-category">
-                  Kategorie
-                  <select
-                    id="new-task-category"
-                    value={newTaskCategory}
-                    onChange={(event) =>
-                      setNewTaskCategory(event.target.value as TaskCategory)
-                    }
-                  >
-                    <option value="Uni">Uni</option>
-                    <option value="Haushalt">Haushalt</option>
-                    <option value="Freunde">Freunde</option>
-                    <option value="Sonstiges">Sonstiges</option>
-                  </select>
-                </label>
-                <label htmlFor="new-task-difficulty">
-                  Schwierigkeit (1–5)
-                  <select
-                    id="new-task-difficulty"
-                    value={newTaskDifficulty}
-                    onChange={(event) =>
-                      setNewTaskDifficulty(Number(event.target.value))
-                    }
-                  >
-                    <option value={1}>1 – leicht</option>
-                    <option value={2}>2</option>
-                    <option value={3}>3 – mittel</option>
-                    <option value={4}>4</option>
-                    <option value={5}>5 – schwer</option>
-                  </select>
-                </label>
-                <label htmlFor="new-task-time">
-                  Geplante Zeit (Minuten)
+            {isTaskFormOpen ? (
+              <form className="task-form" onSubmit={handleSubmit}>
+                <label htmlFor="new-task">Aufgabe</label>
+                <div className="form-controls">
                   <input
-                    id="new-task-time"
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={newTaskPlannedMinutes}
-                    onChange={(event) =>
-                      setNewTaskPlannedMinutes(event.target.value)
-                    }
-                    placeholder="Optional"
+                    id="new-task"
+                    type="text"
+                    value={newTaskTitle}
+                    onChange={(event) => setNewTaskTitle(event.target.value)}
+                    placeholder="Zum Beispiel: eine Pause machen"
+                    maxLength={120}
+                    required
+                    autoFocus
                   />
-                </label>
-                <label htmlFor="new-task-due-date">
-                  Fällig am
-                  <input
-                    id="new-task-due-date"
-                    type="date"
-                    value={newTaskDueDate}
-                    onChange={(event) => setNewTaskDueDate(event.target.value)}
-                  />
-                </label>
-              </div>
-            </form>
+                </div>
+                <div className="task-details-form">
+                  <label htmlFor="new-task-category">
+                    Kategorie
+                    <select
+                      id="new-task-category"
+                      value={newTaskCategory}
+                      onChange={(event) =>
+                        setNewTaskCategory(event.target.value as TaskCategory)
+                      }
+                    >
+                      <option value="Uni">Uni</option>
+                      <option value="Haushalt">Haushalt</option>
+                      <option value="Freunde">Freunde</option>
+                      <option value="Sonstiges">Sonstiges</option>
+                    </select>
+                  </label>
+                  <label htmlFor="new-task-difficulty">
+                    Schwierigkeit (1–5)
+                    <select
+                      id="new-task-difficulty"
+                      value={newTaskDifficulty}
+                      onChange={(event) =>
+                        setNewTaskDifficulty(Number(event.target.value))
+                      }
+                    >
+                      <option value={1}>1 – leicht</option>
+                      <option value={2}>2</option>
+                      <option value={3}>3 – mittel</option>
+                      <option value={4}>4</option>
+                      <option value={5}>5 – schwer</option>
+                    </select>
+                  </label>
+                  <label htmlFor="new-task-time">
+                    Geplante Zeit (Minuten, optional)
+                    <input
+                      id="new-task-time"
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={newTaskPlannedMinutes}
+                      onChange={(event) =>
+                        setNewTaskPlannedMinutes(event.target.value)
+                      }
+                      placeholder="Zum Beispiel: 30"
+                    />
+                  </label>
+                  <label htmlFor="new-task-due-date">
+                    Fällig am (optional)
+                    <input
+                      id="new-task-due-date"
+                      type="date"
+                      value={newTaskDueDate}
+                      onChange={(event) => setNewTaskDueDate(event.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="task-form-actions">
+                  <button type="submit">Aufgabe speichern</button>
+                  <button
+                    className="cancel-button"
+                    type="button"
+                    onClick={cancelTaskForm}
+                  >
+                    Abbrechen
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                className="new-task-button"
+                type="button"
+                onClick={() => setIsTaskFormOpen(true)}
+              >
+                Aufgabe hinzufügen
+              </button>
+            )}
 
             <section className="task-section" aria-labelledby="task-list-title">
               <div className="task-heading">
