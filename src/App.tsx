@@ -10,6 +10,16 @@ import './App.css'
 const storageKey = 'clarapp.tasks'
 
 type TaskCategory = 'Uni' | 'Haushalt' | 'Freunde' | 'Sonstiges'
+type DueDateFilter = 'all' | 'today' | 'week' | 'month'
+
+const taskCategories: TaskCategory[] = [
+  'Uni',
+  'Haushalt',
+  'Freunde',
+  'Sonstiges',
+]
+const difficultyOptions = [1, 2, 3, 4, 5]
+const plannedTimeOptions = [5, 10, 20, 30, 60]
 
 type Task = {
   id: number
@@ -51,9 +61,8 @@ function normalizeTask(value: unknown): Task | null {
     return null
   }
 
-  const categories: TaskCategory[] = ['Uni', 'Haushalt', 'Freunde', 'Sonstiges']
   const category =
-    'category' in value && categories.includes(value.category as TaskCategory)
+    'category' in value && taskCategories.includes(value.category as TaskCategory)
       ? (value.category as TaskCategory)
       : 'Sonstiges'
   const difficulty =
@@ -119,6 +128,13 @@ function formatDueDate(value: string) {
   }).format(new Date(year, month - 1, day))
 }
 
+function toLocalDateKey(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function App() {
   const [activePage, setActivePage] = useState<Page>('home')
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
@@ -129,8 +145,51 @@ function App() {
   const [newTaskDueDate, setNewTaskDueDate] = useState('')
   const [isTaskFormOpen, setIsTaskFormOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [selectedCategories, setSelectedCategories] =
+    useState<TaskCategory[]>(taskCategories)
+  const [selectedDifficulties, setSelectedDifficulties] =
+    useState<number[]>(difficultyOptions)
+  const [maxPlannedMinutes, setMaxPlannedMinutes] = useState<number | null>(null)
+  const [dueDateFilter, setDueDateFilter] = useState<DueDateFilter>('all')
   const [importMessage, setImportMessage] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
+
+  const now = new Date()
+  const todayKey = toLocalDateKey(now)
+  const startOfWeek = new Date(now)
+  startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7))
+  const endOfWeek = new Date(startOfWeek)
+  endOfWeek.setDate(startOfWeek.getDate() + 6)
+  const weekStartKey = toLocalDateKey(startOfWeek)
+  const weekEndKey = toLocalDateKey(endOfWeek)
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+
+  const visibleTasks = tasks.filter((task) => {
+    if (!selectedCategories.includes(task.category)) return false
+    if (!selectedDifficulties.includes(task.difficulty)) return false
+    if (
+      maxPlannedMinutes !== null &&
+      (task.plannedMinutes === null || task.plannedMinutes > maxPlannedMinutes)
+    ) {
+      return false
+    }
+
+    if (dueDateFilter === 'today') {
+      return task.dueDate !== null && task.dueDate <= todayKey
+    }
+    if (dueDateFilter === 'week') {
+      return (
+        task.dueDate !== null &&
+        task.dueDate >= weekStartKey &&
+        task.dueDate <= weekEndKey
+      )
+    }
+    if (dueDateFilter === 'month') {
+      return task.dueDate !== null && task.dueDate.startsWith(monthKey)
+    }
+    return true
+  })
 
   useEffect(() => {
     window.localStorage.setItem(storageKey, JSON.stringify(tasks))
@@ -429,6 +488,15 @@ function App() {
                   <button
                     className="export-button"
                     type="button"
+                    aria-expanded={isFilterOpen}
+                    aria-controls="task-filter-panel"
+                    onClick={() => setIsFilterOpen((isOpen) => !isOpen)}
+                  >
+                    Filtern
+                  </button>
+                  <button
+                    className="export-button"
+                    type="button"
                     onClick={exportTasks}
                     disabled={tasks.length === 0}
                   >
@@ -452,6 +520,151 @@ function App() {
                   />
                 </div>
               </div>
+              <div id="task-filter-panel" hidden={!isFilterOpen}>
+                <section className="filter-panel" aria-label="Aufgabenfilter">
+                    <fieldset className="filter-group">
+                    <legend>Kategorie</legend>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={selectedCategories.length === taskCategories.length}
+                        onChange={() =>
+                          setSelectedCategories((currentCategories) =>
+                            currentCategories.length === taskCategories.length
+                              ? []
+                              : taskCategories,
+                          )
+                        }
+                      />
+                      Alle
+                    </label>
+                    {taskCategories.map((category) => (
+                      <label key={category}>
+                        <input
+                          type="checkbox"
+                          checked={selectedCategories.includes(category)}
+                          onChange={() =>
+                            setSelectedCategories((currentCategories) =>
+                              currentCategories.includes(category)
+                                ? currentCategories.filter(
+                                    (currentCategory) =>
+                                      currentCategory !== category,
+                                  )
+                                : [...currentCategories, category],
+                            )
+                          }
+                        />
+                        {category}
+                      </label>
+                    ))}
+                    </fieldset>
+
+                    <fieldset className="filter-group">
+                    <legend>Schwierigkeit</legend>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={selectedDifficulties.length === difficultyOptions.length}
+                        onChange={() =>
+                          setSelectedDifficulties((currentDifficulties) =>
+                            currentDifficulties.length === difficultyOptions.length
+                              ? []
+                              : difficultyOptions,
+                          )
+                        }
+                      />
+                      Alle
+                    </label>
+                    {difficultyOptions.map((difficulty) => (
+                      <label key={difficulty}>
+                        <input
+                          type="checkbox"
+                          checked={selectedDifficulties.includes(difficulty)}
+                          onChange={() =>
+                            setSelectedDifficulties((currentDifficulties) =>
+                              currentDifficulties.includes(difficulty)
+                                ? currentDifficulties.filter(
+                                    (currentDifficulty) =>
+                                      currentDifficulty !== difficulty,
+                                  )
+                                : [...currentDifficulties, difficulty],
+                            )
+                          }
+                        />
+                        {difficulty}
+                      </label>
+                    ))}
+                    </fieldset>
+
+                    <fieldset className="filter-group">
+                    <legend>Zeit</legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name="planned-time-filter"
+                        checked={maxPlannedMinutes === null}
+                        onChange={() => setMaxPlannedMinutes(null)}
+                      />
+                      Egal
+                    </label>
+                    {plannedTimeOptions.map((minutes) => (
+                      <label key={minutes}>
+                        <input
+                          type="radio"
+                          name="planned-time-filter"
+                          checked={maxPlannedMinutes === minutes}
+                          onChange={() => setMaxPlannedMinutes(minutes)}
+                        />
+                        Bis {minutes} Minuten
+                      </label>
+                    ))}
+                    </fieldset>
+
+                    <fieldset className="filter-group">
+                    <legend>Fällig</legend>
+                    <label>
+                      <input
+                        type="radio"
+                        name="due-date-filter"
+                        checked={dueDateFilter === 'today'}
+                        onChange={() => setDueDateFilter('today')}
+                      />
+                      Bis heute
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name="due-date-filter"
+                        checked={dueDateFilter === 'week'}
+                        onChange={() => setDueDateFilter('week')}
+                      />
+                      Diese Woche
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name="due-date-filter"
+                        checked={dueDateFilter === 'month'}
+                        onChange={() => setDueDateFilter('month')}
+                      />
+                      Dieser Monat
+                    </label>
+                    <label>
+                      <input
+                        type="radio"
+                        name="due-date-filter"
+                        checked={dueDateFilter === 'all'}
+                        onChange={() => setDueDateFilter('all')}
+                      />
+                      Alle
+                    </label>
+                    </fieldset>
+                </section>
+                <p className="filter-note">
+                  Bei Zeitlimits werden Aufgaben ohne Zeitangabe ausgeblendet.
+                  „Bis heute“ schließt überfällige Aufgaben ein.
+                </p>
+              </div>
               <p className="import-help">
                 Du kannst eine oder mehrere Sicherungsdateien auswählen.
                 Importierte Aufgaben werden hinzugefügt; vorhandene bleiben
@@ -466,9 +679,13 @@ function App() {
                 <p className="empty-state">
                   Noch keine Aufgaben. Füge eine hinzu.
                 </p>
+              ) : visibleTasks.length === 0 ? (
+                <p className="empty-state">
+                  Keine Aufgaben passen zu diesen Filtern.
+                </p>
               ) : (
                 <ul className="task-list">
-                  {tasks.map((task) => (
+                  {visibleTasks.map((task) => (
                     <li
                       className="task-row"
                       key={task.id}
