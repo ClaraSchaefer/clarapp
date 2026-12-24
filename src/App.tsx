@@ -9,10 +9,16 @@ import './App.css'
 
 const storageKey = 'clarapp.tasks'
 
+type TaskCategory = 'Uni' | 'Haushalt' | 'Freunde' | 'Sonstiges'
+
 type Task = {
   id: number
   title: string
   completed: boolean
+  category: TaskCategory
+  difficulty: number
+  plannedMinutes: number | null
+  dueDate: string | null
 }
 
 type Page = 'home' | 'tasks' | 'trackers' | 'game'
@@ -25,63 +31,102 @@ function loadTasks(): Task[] {
     const parsedTasks: unknown = JSON.parse(savedTasks)
     if (!Array.isArray(parsedTasks)) return []
 
-    return parsedTasks.flatMap((task): Task[] => {
-      if (
-        typeof task !== 'object' ||
-        task === null ||
-        !('id' in task) ||
-        typeof task.id !== 'number' ||
-        !('title' in task) ||
-        typeof task.title !== 'string'
-      ) {
-        return []
-      }
-
-      return [
-        {
-          id: task.id,
-          title: task.title,
-          completed:
-            'completed' in task && typeof task.completed === 'boolean'
-              ? task.completed
-              : false,
-        },
-      ]
-    })
+    return parsedTasks
+      .map(normalizeTask)
+      .filter((task): task is Task => task !== null)
   } catch {
     return []
   }
 }
 
-function isTask(value: unknown): value is Task {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'id' in value &&
-    typeof value.id === 'number' &&
-    'title' in value &&
-    typeof value.title === 'string' &&
-    'completed' in value &&
-    typeof value.completed === 'boolean'
-  )
+function normalizeTask(value: unknown): Task | null {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('id' in value) ||
+    typeof value.id !== 'number' ||
+    !('title' in value) ||
+    typeof value.title !== 'string'
+  ) {
+    return null
+  }
+
+  const categories: TaskCategory[] = ['Uni', 'Haushalt', 'Freunde', 'Sonstiges']
+  const category =
+    'category' in value && categories.includes(value.category as TaskCategory)
+      ? (value.category as TaskCategory)
+      : 'Sonstiges'
+  const difficulty =
+    'difficulty' in value &&
+    typeof value.difficulty === 'number' &&
+    Number.isInteger(value.difficulty) &&
+    value.difficulty >= 1 &&
+    value.difficulty <= 5
+      ? value.difficulty
+      : 3
+  const plannedMinutes =
+    'plannedMinutes' in value &&
+    typeof value.plannedMinutes === 'number' &&
+    Number.isInteger(value.plannedMinutes) &&
+    value.plannedMinutes > 0
+      ? value.plannedMinutes
+      : null
+  const dueDate =
+    'dueDate' in value &&
+    typeof value.dueDate === 'string' &&
+    !Number.isNaN(Date.parse(`${value.dueDate}T00:00:00`))
+      ? value.dueDate
+      : null
+
+  return {
+    id: value.id,
+    title: value.title,
+    completed:
+      'completed' in value && typeof value.completed === 'boolean'
+        ? value.completed
+        : false,
+    category,
+    difficulty,
+    plannedMinutes,
+    dueDate,
+  }
 }
 
-function isTaskExport(value: unknown): value is { version: 1; tasks: Task[] } {
-  return (
+function parseTaskExport(value: unknown): Task[] | null {
+  if (
     typeof value === 'object' &&
     value !== null &&
     'version' in value &&
-    value.version === 1 &&
+    (value.version === 1 || value.version === 2) &&
     'tasks' in value &&
-    Array.isArray(value.tasks) &&
-    value.tasks.every(isTask)
-  )
+    Array.isArray(value.tasks)
+  ) {
+    const tasks = value.tasks.map(normalizeTask)
+    return tasks.every((task) => task !== null)
+      ? tasks.filter((task): task is Task => task !== null)
+      : null
+  }
+
+  return null
+}
+
+function formatDueDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Intl.DateTimeFormat('de-DE', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, day))
 }
 
 function App() {
   const [activePage, setActivePage] = useState<Page>('home')
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
   const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskCategory, setNewTaskCategory] = useState<TaskCategory>('Sonstiges')
+  const [newTaskDifficulty, setNewTaskDifficulty] = useState(3)
+  const [newTaskPlannedMinutes, setNewTaskPlannedMinutes] = useState('')
+  const [newTaskDueDate, setNewTaskDueDate] = useState('')
   const [importMessage, setImportMessage] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
 
@@ -97,9 +142,22 @@ function App() {
 
     setTasks((currentTasks) => [
       ...currentTasks,
-      { id: Date.now(), title: trimmedTitle, completed: false },
+      {
+        id: Date.now(),
+        title: trimmedTitle,
+        completed: false,
+        category: newTaskCategory,
+        difficulty: newTaskDifficulty,
+        plannedMinutes:
+          newTaskPlannedMinutes === '' ? null : Number(newTaskPlannedMinutes),
+        dueDate: newTaskDueDate || null,
+      },
     ])
     setNewTaskTitle('')
+    setNewTaskCategory('Sonstiges')
+    setNewTaskDifficulty(3)
+    setNewTaskPlannedMinutes('')
+    setNewTaskDueDate('')
   }
 
   function toggleTask(taskId: number) {
@@ -118,7 +176,7 @@ function App() {
 
   function exportTasks() {
     const exportData = {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       tasks,
     }
@@ -139,17 +197,18 @@ function App() {
     if (files.length === 0) return
 
     try {
-      const importedData = await Promise.all(
+      const importedFiles = await Promise.all(
         files.map(async (file): Promise<unknown> =>
           JSON.parse(await file.text()),
         ),
       )
-      if (!importedData.every(isTaskExport)) {
+      const parsedExports = importedFiles.map(parseTaskExport)
+      if (parsedExports.some((tasks) => tasks === null)) {
         setImportMessage('Mindestens eine Datei ist kein gültiger ClarApp-Export.')
         return
       }
 
-      const importedTasks = importedData.flatMap((data) => data.tasks)
+      const importedTasks = parsedExports.flatMap((tasks) => tasks ?? [])
       const firstNewId =
         Math.max(Date.now(), ...tasks.map((task) => task.id)) + 1
       const tasksToAdd = importedTasks.map((task, index) => ({
@@ -256,6 +315,62 @@ function App() {
                 />
                 <button type="submit">Hinzufügen</button>
               </div>
+              <div className="task-details-form">
+                <label htmlFor="new-task-category">
+                  Kategorie
+                  <select
+                    id="new-task-category"
+                    value={newTaskCategory}
+                    onChange={(event) =>
+                      setNewTaskCategory(event.target.value as TaskCategory)
+                    }
+                  >
+                    <option value="Uni">Uni</option>
+                    <option value="Haushalt">Haushalt</option>
+                    <option value="Freunde">Freunde</option>
+                    <option value="Sonstiges">Sonstiges</option>
+                  </select>
+                </label>
+                <label htmlFor="new-task-difficulty">
+                  Schwierigkeit (1–5)
+                  <select
+                    id="new-task-difficulty"
+                    value={newTaskDifficulty}
+                    onChange={(event) =>
+                      setNewTaskDifficulty(Number(event.target.value))
+                    }
+                  >
+                    <option value={1}>1 – leicht</option>
+                    <option value={2}>2</option>
+                    <option value={3}>3 – mittel</option>
+                    <option value={4}>4</option>
+                    <option value={5}>5 – schwer</option>
+                  </select>
+                </label>
+                <label htmlFor="new-task-time">
+                  Geplante Zeit (Minuten)
+                  <input
+                    id="new-task-time"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={newTaskPlannedMinutes}
+                    onChange={(event) =>
+                      setNewTaskPlannedMinutes(event.target.value)
+                    }
+                    placeholder="Optional"
+                  />
+                </label>
+                <label htmlFor="new-task-due-date">
+                  Fällig am
+                  <input
+                    id="new-task-due-date"
+                    type="date"
+                    value={newTaskDueDate}
+                    onChange={(event) => setNewTaskDueDate(event.target.value)}
+                  />
+                </label>
+              </div>
             </form>
 
             <section className="task-section" aria-labelledby="task-list-title">
@@ -306,16 +421,28 @@ function App() {
                 <ul className="task-list">
                   {tasks.map((task) => (
                     <li className="task-row" key={task.id}>
-                      <label className="task-label">
-                        <input
-                          type="checkbox"
-                          checked={task.completed}
-                          onChange={() => toggleTask(task.id)}
-                        />
-                        <span className={task.completed ? 'is-completed' : ''}>
-                          {task.title}
-                        </span>
-                      </label>
+                      <div className="task-content">
+                        <label className="task-label">
+                          <input
+                            type="checkbox"
+                            checked={task.completed}
+                            onChange={() => toggleTask(task.id)}
+                          />
+                          <span className={task.completed ? 'is-completed' : ''}>
+                            {task.title}
+                          </span>
+                        </label>
+                        <div className="task-meta">
+                          <span>{task.category}</span>
+                          <span>Schwierigkeit {task.difficulty}/5</span>
+                          {task.plannedMinutes !== null && (
+                            <span>{task.plannedMinutes} Min</span>
+                          )}
+                          {task.dueDate !== null && (
+                            <span>Fällig {formatDueDate(task.dueDate)}</span>
+                          )}
+                        </div>
+                      </div>
                       <button
                         className="delete-button"
                         type="button"
