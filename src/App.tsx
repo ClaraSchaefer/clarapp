@@ -20,6 +20,20 @@ const taskCategories: TaskCategory[] = [
 ]
 const difficultyOptions = [1, 2, 3, 4, 5]
 const plannedTimeOptions = [5, 10, 20, 30, 60]
+const weekDays = [
+  { label: 'Mo', value: 1 },
+  { label: 'Di', value: 2 },
+  { label: 'Mi', value: 3 },
+  { label: 'Do', value: 4 },
+  { label: 'Fr', value: 5 },
+  { label: 'Sa', value: 6 },
+  { label: 'So', value: 0 },
+]
+
+type TaskCompletion = {
+  scheduledDate: string
+  completedOn: string
+}
 
 type Task = {
   id: number
@@ -29,6 +43,8 @@ type Task = {
   difficulty: number
   plannedMinutes: number | null
   dueDate: string | null
+  repeatDays: number[] | null
+  completionRecords: TaskCompletion[]
 }
 
 type Page = 'home' | 'tasks' | 'trackers' | 'game'
@@ -86,6 +102,30 @@ function normalizeTask(value: unknown): Task | null {
     !Number.isNaN(Date.parse(`${value.dueDate}T00:00:00`))
       ? value.dueDate
       : null
+  const repeatDays =
+    'repeatDays' in value && Array.isArray(value.repeatDays)
+      ? [...new Set(value.repeatDays.filter(
+          (day): day is number =>
+            typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6,
+        ))]
+      : []
+  const completionRecords =
+    'completionRecords' in value && Array.isArray(value.completionRecords)
+      ? value.completionRecords.flatMap((record): TaskCompletion[] => {
+          if (
+            typeof record !== 'object' ||
+            record === null ||
+            !('scheduledDate' in record) ||
+            typeof record.scheduledDate !== 'string' ||
+            !('completedOn' in record) ||
+            typeof record.completedOn !== 'string'
+          ) {
+            return []
+          }
+
+          return [{ scheduledDate: record.scheduledDate, completedOn: record.completedOn }]
+        })
+      : []
 
   return {
     id: value.id,
@@ -98,6 +138,8 @@ function normalizeTask(value: unknown): Task | null {
     difficulty,
     plannedMinutes,
     dueDate,
+    repeatDays: repeatDays.length > 0 ? repeatDays : null,
+    completionRecords,
   }
 }
 
@@ -106,7 +148,7 @@ function parseTaskExport(value: unknown): Task[] | null {
     typeof value === 'object' &&
     value !== null &&
     'version' in value &&
-    (value.version === 1 || value.version === 2) &&
+    (value.version === 1 || value.version === 2 || value.version === 3) &&
     'tasks' in value &&
     Array.isArray(value.tasks)
   ) {
@@ -135,6 +177,22 @@ function toLocalDateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
+function taskCompletedOn(task: Task, dateKey: string) {
+  if (task.repeatDays === null) return task.completed
+  return task.completionRecords.some(
+    (record) => record.scheduledDate === dateKey,
+  )
+}
+
+function repeatDescription(days: number[] | null) {
+  if (days === null) return ''
+  if (days.length === 7) return 'Täglich'
+  return weekDays
+    .filter((day) => days.includes(day.value))
+    .map((day) => day.label)
+    .join(', ')
+}
+
 function App() {
   const [activePage, setActivePage] = useState<Page>('home')
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
@@ -144,6 +202,15 @@ function App() {
   const [newTaskPlannedMinutes, setNewTaskPlannedMinutes] = useState('')
   const [newTaskDueDate, setNewTaskDueDate] = useState('')
   const [isTaskFormOpen, setIsTaskFormOpen] = useState(false)
+  const [isRecurringFormOpen, setIsRecurringFormOpen] = useState(false)
+  const [recurringTitle, setRecurringTitle] = useState('')
+  const [recurringCategory, setRecurringCategory] =
+    useState<TaskCategory>('Sonstiges')
+  const [recurringDifficulty, setRecurringDifficulty] = useState(3)
+  const [recurringPlannedMinutes, setRecurringPlannedMinutes] = useState('')
+  const [recurringDays, setRecurringDays] = useState<number[]>(
+    weekDays.map((day) => day.value),
+  )
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [selectedCategories, setSelectedCategories] =
@@ -157,6 +224,7 @@ function App() {
 
   const now = new Date()
   const todayKey = toLocalDateKey(now)
+  const todayWeekday = now.getDay()
   const startOfWeek = new Date(now)
   startOfWeek.setDate(now.getDate() - ((now.getDay() + 6) % 7))
   const endOfWeek = new Date(startOfWeek)
@@ -165,7 +233,12 @@ function App() {
   const weekEndKey = toLocalDateKey(endOfWeek)
   const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 
-  const visibleTasks = tasks.filter((task) => {
+  const tasksForToday = tasks.filter(
+    (task) => task.repeatDays === null || task.repeatDays.includes(todayWeekday),
+  )
+  const recurringTasks = tasks.filter((task) => task.repeatDays !== null)
+
+  const visibleTasks = tasksForToday.filter((task) => {
     if (!selectedCategories.includes(task.category)) return false
     if (!selectedDifficulties.includes(task.difficulty)) return false
     if (
@@ -175,18 +248,19 @@ function App() {
       return false
     }
 
+    const filterDueDate = task.repeatDays === null ? task.dueDate : todayKey
     if (dueDateFilter === 'today') {
-      return task.dueDate !== null && task.dueDate <= todayKey
+      return filterDueDate !== null && filterDueDate <= todayKey
     }
     if (dueDateFilter === 'week') {
       return (
-        task.dueDate !== null &&
-        task.dueDate >= weekStartKey &&
-        task.dueDate <= weekEndKey
+        filterDueDate !== null &&
+        filterDueDate >= weekStartKey &&
+        filterDueDate <= weekEndKey
       )
     }
     if (dueDateFilter === 'month') {
-      return task.dueDate !== null && task.dueDate.startsWith(monthKey)
+      return filterDueDate !== null && filterDueDate.startsWith(monthKey)
     }
     return true
   })
@@ -212,6 +286,8 @@ function App() {
         plannedMinutes:
           newTaskPlannedMinutes === '' ? null : Number(newTaskPlannedMinutes),
         dueDate: newTaskDueDate || null,
+        repeatDays: null,
+        completionRecords: [],
       },
     ])
     setNewTaskTitle('')
@@ -233,10 +309,65 @@ function App() {
 
   function toggleTask(taskId: number) {
     setTasks((currentTasks) =>
-      currentTasks.map((task) =>
-        task.id === taskId ? { ...task, completed: !task.completed } : task,
-      ),
+      currentTasks.map((task) => {
+        if (task.id !== taskId) return task
+        if (task.repeatDays === null) {
+          return { ...task, completed: !task.completed }
+        }
+
+        const alreadyComplete = taskCompletedOn(task, todayKey)
+        return {
+          ...task,
+          completionRecords: alreadyComplete
+            ? task.completionRecords.filter(
+                (record) => record.scheduledDate !== todayKey,
+              )
+            : [
+                ...task.completionRecords,
+                { scheduledDate: todayKey, completedOn: todayKey },
+              ],
+        }
+      }),
     )
+  }
+
+  function handleRecurringTaskSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const trimmedTitle = recurringTitle.trim()
+    if (trimmedTitle.length === 0 || recurringDays.length === 0) return
+
+    setTasks((currentTasks) => [
+      ...currentTasks,
+      {
+        id: Date.now(),
+        title: trimmedTitle,
+        completed: false,
+        category: recurringCategory,
+        difficulty: recurringDifficulty,
+        plannedMinutes:
+          recurringPlannedMinutes === ''
+            ? null
+            : Number(recurringPlannedMinutes),
+        dueDate: null,
+        repeatDays: recurringDays,
+        completionRecords: [],
+      },
+    ])
+    setRecurringTitle('')
+    setRecurringCategory('Sonstiges')
+    setRecurringDifficulty(3)
+    setRecurringPlannedMinutes('')
+    setRecurringDays(weekDays.map((day) => day.value))
+    setIsRecurringFormOpen(false)
+  }
+
+  function cancelRecurringTaskForm() {
+    setRecurringTitle('')
+    setRecurringCategory('Sonstiges')
+    setRecurringDifficulty(3)
+    setRecurringPlannedMinutes('')
+    setRecurringDays(weekDays.map((day) => day.value))
+    setIsRecurringFormOpen(false)
   }
 
   function deleteTask(taskId: number) {
@@ -264,7 +395,7 @@ function App() {
 
   function exportTasks() {
     const exportData = {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       tasks,
     }
@@ -366,11 +497,15 @@ function App() {
             <div className="summary-grid">
               <article className="summary-card">
                 <span>Offene Aufgaben</span>
-                <strong>{tasks.filter((task) => !task.completed).length}</strong>
+                <strong>
+                  {tasksForToday.filter((task) => !taskCompletedOn(task, todayKey)).length}
+                </strong>
               </article>
               <article className="summary-card">
                 <span>Erledigte Aufgaben</span>
-                <strong>{tasks.filter((task) => task.completed).length}</strong>
+                <strong>
+                  {tasksForToday.filter((task) => taskCompletedOn(task, todayKey)).length}
+                </strong>
               </article>
             </div>
             <section className="daily-preview" aria-labelledby="today-title">
@@ -822,7 +957,7 @@ function App() {
                             <label className="task-label">
                               <input
                                 type="checkbox"
-                                checked={task.completed}
+                                checked={taskCompletedOn(task, todayKey)}
                                 onChange={() => toggleTask(task.id)}
                               />
                               <span
@@ -834,6 +969,9 @@ function App() {
                             <div className="task-meta">
                               <span>{task.category}</span>
                               <span>Schwierigkeit {task.difficulty}/5</span>
+                              {task.repeatDays !== null && (
+                                <span>{repeatDescription(task.repeatDays)}</span>
+                              )}
                               {task.plannedMinutes !== null && (
                                 <span>{task.plannedMinutes} Min</span>
                               )}
@@ -874,11 +1012,163 @@ function App() {
             <p className="eyebrow">Deine Entwicklung</p>
             <h1 id="tracker-title">Tracker</h1>
             <p className="intro">
-              Hier entstehen später deine Tracker, Check-ins und Statistiken.
+              Lege wiederkehrende Aufgaben an. Sie erscheinen in To-dos nur an
+              den ausgewählten Tagen.
             </p>
-            <p className="empty-state">
-              Noch keine Tracker angelegt.
-            </p>
+
+            {!isRecurringFormOpen ? (
+              <button
+                className="new-task-button"
+                type="button"
+                onClick={() => setIsRecurringFormOpen(true)}
+              >
+                Wiederkehrende Aufgabe hinzufügen
+              </button>
+            ) : (
+              <form
+                className="recurring-task-form"
+                onSubmit={handleRecurringTaskSubmit}
+              >
+                <label className="edit-title-label" htmlFor="recurring-title">
+                  Aufgabe
+                  <input
+                    id="recurring-title"
+                    type="text"
+                    value={recurringTitle}
+                    onChange={(event) => setRecurringTitle(event.target.value)}
+                    placeholder="Zum Beispiel: Dehnen"
+                    maxLength={120}
+                    required
+                    autoFocus
+                  />
+                </label>
+                <div className="task-details-form">
+                  <label htmlFor="recurring-category">
+                    Kategorie
+                    <select
+                      id="recurring-category"
+                      value={recurringCategory}
+                      onChange={(event) =>
+                        setRecurringCategory(event.target.value as TaskCategory)
+                      }
+                    >
+                      <option value="Uni">Uni</option>
+                      <option value="Haushalt">Haushalt</option>
+                      <option value="Freunde">Freunde</option>
+                      <option value="Sonstiges">Sonstiges</option>
+                    </select>
+                  </label>
+                  <label htmlFor="recurring-difficulty">
+                    Schwierigkeit (1–5)
+                    <select
+                      id="recurring-difficulty"
+                      value={recurringDifficulty}
+                      onChange={(event) =>
+                        setRecurringDifficulty(Number(event.target.value))
+                      }
+                    >
+                      <option value={1}>1 – leicht</option>
+                      <option value={2}>2</option>
+                      <option value={3}>3 – mittel</option>
+                      <option value={4}>4</option>
+                      <option value={5}>5 – schwer</option>
+                    </select>
+                  </label>
+                  <label htmlFor="recurring-time">
+                    Geplante Zeit (Minuten, optional)
+                    <input
+                      id="recurring-time"
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={recurringPlannedMinutes}
+                      onChange={(event) =>
+                        setRecurringPlannedMinutes(event.target.value)
+                      }
+                      placeholder="Zum Beispiel: 30"
+                    />
+                  </label>
+                </div>
+                <fieldset className="recurrence-days">
+                  <legend>Wiederholen an</legend>
+                  <div className="weekday-options">
+                    {weekDays.map((day) => (
+                      <label
+                        className={`filter-option${recurringDays.includes(day.value) ? ' is-selected' : ''}`}
+                        key={day.value}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={recurringDays.includes(day.value)}
+                          onChange={() =>
+                            setRecurringDays((currentDays) =>
+                              currentDays.includes(day.value)
+                                ? currentDays.filter((value) => value !== day.value)
+                                : [...currentDays, day.value],
+                            )
+                          }
+                        />
+                        {day.label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="filter-note">
+                    Alle Tage ausgewählt bedeutet täglich.
+                  </p>
+                </fieldset>
+                {recurringDays.length === 0 && (
+                  <p className="import-message" role="alert">
+                    Wähle mindestens einen Wochentag aus.
+                  </p>
+                )}
+                <div className="task-form-actions">
+                  <button type="submit" disabled={recurringDays.length === 0}>
+                    Aufgabe speichern
+                  </button>
+                  <button
+                    className="cancel-button"
+                    type="button"
+                    onClick={cancelRecurringTaskForm}
+                  >
+                    Abbrechen
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <section className="task-section" aria-labelledby="recurring-list-title">
+              <h2 id="recurring-list-title">Wiederkehrende Aufgaben</h2>
+              {recurringTasks.length === 0 ? (
+                <p className="empty-state">Noch keine wiederkehrenden Aufgaben.</p>
+              ) : (
+                <ul className="task-list">
+                  {recurringTasks.map((task) => (
+                    <li
+                      className="task-row"
+                      key={task.id}
+                      data-category={task.category}
+                      data-difficulty={task.difficulty}
+                    >
+                      <div className="task-content">
+                        <strong>{task.title}</strong>
+                        <div className="task-meta">
+                          <span>{task.category}</span>
+                          <span>{repeatDescription(task.repeatDays)}</span>
+                          <span>Schwierigkeit {task.difficulty}/5</span>
+                          {task.plannedMinutes !== null && (
+                            <span>{task.plannedMinutes} Min</span>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="filter-note">
+                Die Wochenübersicht mit Trackerwerten und Erledigungsfarben
+                kommt als nächster Schritt.
+              </p>
+            </section>
           </section>
         )}
 

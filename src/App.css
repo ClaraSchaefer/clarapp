@@ -190,6 +190,11 @@
   background: #f8fafc;
 }
 
+.task-form-actions button:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
 .new-task-button:focus-visible,
 .task-form-actions button:focus-visible {
   outline: 3px solid #93c5fd;
@@ -299,6 +304,39 @@
   margin: 0 0 10px;
   color: #64748b;
   font-size: 0.8rem;
+}
+
+.recurring-task-form {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.recurrence-days {
+  margin: 18px 0 0;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.recurrence-days legend {
+  padding: 0 4px;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.weekday-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recurrence-days .filter-note {
+  margin: 10px 0 0;
 }
 
 .task-section h2 {
