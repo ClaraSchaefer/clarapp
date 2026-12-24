@@ -128,6 +128,7 @@ function App() {
   const [newTaskPlannedMinutes, setNewTaskPlannedMinutes] = useState('')
   const [newTaskDueDate, setNewTaskDueDate] = useState('')
   const [isTaskFormOpen, setIsTaskFormOpen] = useState(false)
+  const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [importMessage, setImportMessage] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
 
@@ -183,6 +184,23 @@ function App() {
     setTasks((currentTasks) =>
       currentTasks.filter((task) => task.id !== taskId),
     )
+  }
+
+  function saveTaskEdits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editingTask) return
+
+    const trimmedTitle = editingTask.title.trim()
+    if (trimmedTitle.length === 0) return
+
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
+        task.id === editingTask.id
+          ? { ...editingTask, title: trimmedTitle }
+          : task,
+      ),
+    )
+    setEditingTask(null)
   }
 
   function exportTasks() {
@@ -457,36 +475,152 @@ function App() {
                       data-category={task.category}
                       data-difficulty={task.difficulty}
                     >
-                      <div className="task-content">
-                        <label className="task-label">
-                          <input
-                            type="checkbox"
-                            checked={task.completed}
-                            onChange={() => toggleTask(task.id)}
-                          />
-                          <span className={task.completed ? 'is-completed' : ''}>
-                            {task.title}
-                          </span>
-                        </label>
-                        <div className="task-meta">
-                          <span>{task.category}</span>
-                          <span>Schwierigkeit {task.difficulty}/5</span>
-                          {task.plannedMinutes !== null && (
-                            <span>{task.plannedMinutes} Min</span>
-                          )}
-                          {task.dueDate !== null && (
-                            <span>Fällig {formatDueDate(task.dueDate)}</span>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        className="delete-button"
-                        type="button"
-                        onClick={() => deleteTask(task.id)}
-                        aria-label={`Aufgabe "${task.title}" löschen`}
-                      >
-                        Löschen
-                      </button>
+                      {editingTask?.id === task.id ? (
+                        <form
+                          className="task-edit-form"
+                          onSubmit={saveTaskEdits}
+                        >
+                          <label className="edit-title-label">
+                            Aufgabentitel
+                            <input
+                              type="text"
+                              value={editingTask.title}
+                              onChange={(event) =>
+                                setEditingTask({
+                                  ...editingTask,
+                                  title: event.target.value,
+                                })
+                              }
+                              maxLength={120}
+                              required
+                              autoFocus
+                            />
+                          </label>
+                          <div className="task-details-form">
+                            <label>
+                              Kategorie
+                              <select
+                                value={editingTask.category}
+                                onChange={(event) =>
+                                  setEditingTask({
+                                    ...editingTask,
+                                    category: event.target.value as TaskCategory,
+                                  })
+                                }
+                              >
+                                <option value="Uni">Uni</option>
+                                <option value="Haushalt">Haushalt</option>
+                                <option value="Freunde">Freunde</option>
+                                <option value="Sonstiges">Sonstiges</option>
+                              </select>
+                            </label>
+                            <label>
+                              Schwierigkeit (1–5)
+                              <select
+                                value={editingTask.difficulty}
+                                onChange={(event) =>
+                                  setEditingTask({
+                                    ...editingTask,
+                                    difficulty: Number(event.target.value),
+                                  })
+                                }
+                              >
+                                <option value={1}>1 – leicht</option>
+                                <option value={2}>2</option>
+                                <option value={3}>3 – mittel</option>
+                                <option value={4}>4</option>
+                                <option value={5}>5 – schwer</option>
+                              </select>
+                            </label>
+                            <label>
+                              Geplante Zeit (Minuten)
+                              <input
+                                type="number"
+                                min={1}
+                                step={1}
+                                value={editingTask.plannedMinutes ?? ''}
+                                onChange={(event) =>
+                                  setEditingTask({
+                                    ...editingTask,
+                                    plannedMinutes:
+                                      event.target.value === ''
+                                        ? null
+                                        : Number(event.target.value),
+                                  })
+                                }
+                                placeholder="Optional"
+                              />
+                            </label>
+                            <label>
+                              Fällig am
+                              <input
+                                type="date"
+                                value={editingTask.dueDate ?? ''}
+                                onChange={(event) =>
+                                  setEditingTask({
+                                    ...editingTask,
+                                    dueDate: event.target.value || null,
+                                  })
+                                }
+                              />
+                            </label>
+                          </div>
+                          <div className="task-form-actions">
+                            <button type="submit">Änderungen speichern</button>
+                            <button
+                              className="cancel-button"
+                              type="button"
+                              onClick={() => setEditingTask(null)}
+                            >
+                              Abbrechen
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="task-content">
+                            <label className="task-label">
+                              <input
+                                type="checkbox"
+                                checked={task.completed}
+                                onChange={() => toggleTask(task.id)}
+                              />
+                              <span
+                                className={task.completed ? 'is-completed' : ''}
+                              >
+                                {task.title}
+                              </span>
+                            </label>
+                            <div className="task-meta">
+                              <span>{task.category}</span>
+                              <span>Schwierigkeit {task.difficulty}/5</span>
+                              {task.plannedMinutes !== null && (
+                                <span>{task.plannedMinutes} Min</span>
+                              )}
+                              {task.dueDate !== null && (
+                                <span>Fällig {formatDueDate(task.dueDate)}</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="task-actions">
+                            <button
+                              className="edit-button"
+                              type="button"
+                              onClick={() => setEditingTask({ ...task })}
+                            >
+                              Bearbeiten
+                            </button>
+                            <button
+                              className="delete-button"
+                              type="button"
+                              onClick={() => deleteTask(task.id)}
+                              aria-label={`Aufgabe "${task.title}" löschen`}
+                            >
+                              Löschen
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>

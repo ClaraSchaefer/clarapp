@@ -371,6 +371,33 @@
   min-width: 0;
 }
 
+.task-edit-form {
+  width: 100%;
+}
+
+.edit-title-label {
+  display: block;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.edit-title-label input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #172033;
+  font: inherit;
+}
+
+.edit-title-label input:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .task-label {
   display: inline-flex;
   align-items: center;
@@ -419,11 +446,33 @@
   cursor: pointer;
 }
 
+.task-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.edit-button {
+  padding: 6px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.edit-button:hover {
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
 .delete-button:hover {
   border-color: #ef4444;
   color: #b91c1c;
 }
 
+.edit-button:focus-visible,
 .delete-button:focus-visible,
 .task-label input:focus-visible {
   outline: 3px solid #93c5fd;
@@ -466,5 +515,14 @@
   .data-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  .task-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .task-actions {
+    align-self: flex-end;
   }
 }
