@@ -311,16 +311,58 @@
 }
 
 .task-list li {
-  padding: 14px 0;
-  border-bottom: 1px solid #e5e7eb;
   color: #334155;
 }
 
 .task-row {
+  --task-color: #64748b;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid rgb(15 23 42 / 7%);
+  border-left: 4px solid var(--task-color);
+  border-radius: 9px;
+  background-color: #f8fafc;
+}
+
+.task-row[data-category='Uni'] {
+  --task-color: #dc2626;
+}
+
+.task-row[data-category='Haushalt'] {
+  --task-color: #15803d;
+}
+
+.task-row[data-category='Freunde'] {
+  --task-color: #7e22ce;
+}
+
+.task-row[data-category='Sonstiges'] {
+  --task-color: #64748b;
+}
+
+.task-row[data-difficulty='1'] {
+  background-color: color-mix(in srgb, var(--task-color) 7%, white);
+}
+
+.task-row[data-difficulty='2'] {
+  background-color: color-mix(in srgb, var(--task-color) 14%, white);
+}
+
+.task-row[data-difficulty='3'] {
+  background-color: color-mix(in srgb, var(--task-color) 21%, white);
+}
+
+.task-row[data-difficulty='4'] {
+  background-color: color-mix(in srgb, var(--task-color) 29%, white);
+}
+
+.task-row[data-difficulty='5'] {
+  background-color: color-mix(in srgb, var(--task-color) 37%, white);
 }
 
 .task-content {

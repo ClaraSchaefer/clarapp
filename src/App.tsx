@@ -451,7 +451,12 @@ function App() {
               ) : (
                 <ul className="task-list">
                   {tasks.map((task) => (
-                    <li className="task-row" key={task.id}>
+                    <li
+                      className="task-row"
+                      key={task.id}
+                      data-category={task.category}
+                      data-difficulty={task.difficulty}
+                    >
                       <div className="task-content">
                         <label className="task-label">
                           <input
