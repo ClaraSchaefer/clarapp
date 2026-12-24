@@ -15,6 +15,8 @@ type Task = {
   completed: boolean
 }
 
+type Page = 'home' | 'tasks' | 'trackers' | 'game'
+
 function loadTasks(): Task[] {
   try {
     const savedTasks = window.localStorage.getItem(storageKey)
@@ -77,6 +79,7 @@ function isTaskExport(value: unknown): value is { version: 1; tasks: Task[] } {
 }
 
 function App() {
+  const [activePage, setActivePage] = useState<Page>('home')
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [importMessage, setImportMessage] = useState('')
@@ -166,98 +169,196 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
-      <section className="task-card" aria-labelledby="page-title">
-        <p className="eyebrow">Mein Bereich</p>
-        <h1 id="page-title">Meine Aufgaben</h1>
-        <p className="intro">Was möchtest du heute erledigen?</p>
+    <div className="app-layout">
+      <header className="app-header">
+        <button
+          className="app-brand"
+          type="button"
+          onClick={() => setActivePage('home')}
+        >
+          ClarApp
+        </button>
+        <nav className="main-navigation" aria-label="Hauptnavigation">
+          <button
+            type="button"
+            aria-current={activePage === 'home' ? 'page' : undefined}
+            onClick={() => setActivePage('home')}
+          >
+            Home
+          </button>
+          <button
+            type="button"
+            aria-current={activePage === 'tasks' ? 'page' : undefined}
+            onClick={() => setActivePage('tasks')}
+          >
+            To-dos
+          </button>
+          <button
+            type="button"
+            aria-current={activePage === 'trackers' ? 'page' : undefined}
+            onClick={() => setActivePage('trackers')}
+          >
+            Tracker
+          </button>
+          <button
+            type="button"
+            aria-current={activePage === 'game' ? 'page' : undefined}
+            onClick={() => setActivePage('game')}
+          >
+            Spielmodus
+          </button>
+        </nav>
+      </header>
 
-        <form className="task-form" onSubmit={handleSubmit}>
-          <label htmlFor="new-task">Neue Aufgabe</label>
-          <div className="form-controls">
-            <input
-              id="new-task"
-              type="text"
-              value={newTaskTitle}
-              onChange={(event) => setNewTaskTitle(event.target.value)}
-              placeholder="Zum Beispiel: eine Pause machen"
-              maxLength={120}
-              required
-            />
-            <button type="submit">Hinzufügen</button>
-          </div>
-        </form>
-
-        <section className="task-section" aria-labelledby="task-list-title">
-          <div className="task-heading">
-            <h2 id="task-list-title">Aufgaben</h2>
-            <div className="data-actions">
-              <button
-                className="export-button"
-                type="button"
-                onClick={exportTasks}
-                disabled={tasks.length === 0}
-              >
-                Exportieren
-              </button>
-              <button
-                className="export-button"
-                type="button"
-                onClick={() => importInputRef.current?.click()}
-              >
-                Importieren / kombinieren
-              </button>
-              <input
-                ref={importInputRef}
-                className="file-input"
-                type="file"
-                accept=".json,application/json"
-                multiple
-                onChange={importTasks}
-                aria-label="ClarApp-Sicherungsdatei auswählen"
-              />
+      <main className="app-shell">
+        {activePage === 'home' && (
+          <section className="task-card" aria-labelledby="home-title">
+            <p className="eyebrow">Übersicht</p>
+            <h1 id="home-title">Home</h1>
+            <p className="intro">Dein Überblick für heute.</p>
+            <div className="summary-grid">
+              <article className="summary-card">
+                <span>Offene Aufgaben</span>
+                <strong>{tasks.filter((task) => !task.completed).length}</strong>
+              </article>
+              <article className="summary-card">
+                <span>Erledigte Aufgaben</span>
+                <strong>{tasks.filter((task) => task.completed).length}</strong>
+              </article>
             </div>
-          </div>
-          <p className="import-help">
-            Du kannst eine oder mehrere Sicherungsdateien auswählen. Importierte
-            Aufgaben werden hinzugefügt; vorhandene bleiben erhalten.
-          </p>
-          {importMessage && (
-            <p className="import-message" role="status">
-              {importMessage}
-            </p>
-          )}
-          {tasks.length === 0 ? (
-            <p className="empty-state">Noch keine Aufgaben. Füge eine hinzu.</p>
-          ) : (
-            <ul className="task-list">
-              {tasks.map((task) => (
-                <li className="task-row" key={task.id}>
-                  <label className="task-label">
-                    <input
-                      type="checkbox"
-                      checked={task.completed}
-                      onChange={() => toggleTask(task.id)}
-                    />
-                    <span className={task.completed ? 'is-completed' : ''}>
-                      {task.title}
-                    </span>
-                  </label>
+            <section className="daily-preview" aria-labelledby="today-title">
+              <h2 id="today-title">Heute wichtig</h2>
+              <p>
+                Fälligkeiten und Hinweise zu Trackern ergänzen wir, sobald die
+                Aufgaben und Tracker diese Angaben haben.
+              </p>
+            </section>
+          </section>
+        )}
+
+        {activePage === 'tasks' && (
+          <section className="task-card" aria-labelledby="page-title">
+            <p className="eyebrow">Mein Bereich</p>
+            <h1 id="page-title">Meine Aufgaben</h1>
+            <p className="intro">Was möchtest du heute erledigen?</p>
+
+            <form className="task-form" onSubmit={handleSubmit}>
+              <label htmlFor="new-task">Neue Aufgabe</label>
+              <div className="form-controls">
+                <input
+                  id="new-task"
+                  type="text"
+                  value={newTaskTitle}
+                  onChange={(event) => setNewTaskTitle(event.target.value)}
+                  placeholder="Zum Beispiel: eine Pause machen"
+                  maxLength={120}
+                  required
+                />
+                <button type="submit">Hinzufügen</button>
+              </div>
+            </form>
+
+            <section className="task-section" aria-labelledby="task-list-title">
+              <div className="task-heading">
+                <h2 id="task-list-title">Aufgaben</h2>
+                <div className="data-actions">
                   <button
-                    className="delete-button"
+                    className="export-button"
                     type="button"
-                    onClick={() => deleteTask(task.id)}
-                    aria-label={`Aufgabe "${task.title}" löschen`}
+                    onClick={exportTasks}
+                    disabled={tasks.length === 0}
                   >
-                    Löschen
+                    Exportieren
                   </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </section>
-    </main>
+                  <button
+                    className="export-button"
+                    type="button"
+                    onClick={() => importInputRef.current?.click()}
+                  >
+                    Importieren / kombinieren
+                  </button>
+                  <input
+                    ref={importInputRef}
+                    className="file-input"
+                    type="file"
+                    accept=".json,application/json"
+                    multiple
+                    onChange={importTasks}
+                    aria-label="ClarApp-Sicherungsdatei auswählen"
+                  />
+                </div>
+              </div>
+              <p className="import-help">
+                Du kannst eine oder mehrere Sicherungsdateien auswählen.
+                Importierte Aufgaben werden hinzugefügt; vorhandene bleiben
+                erhalten.
+              </p>
+              {importMessage && (
+                <p className="import-message" role="status">
+                  {importMessage}
+                </p>
+              )}
+              {tasks.length === 0 ? (
+                <p className="empty-state">
+                  Noch keine Aufgaben. Füge eine hinzu.
+                </p>
+              ) : (
+                <ul className="task-list">
+                  {tasks.map((task) => (
+                    <li className="task-row" key={task.id}>
+                      <label className="task-label">
+                        <input
+                          type="checkbox"
+                          checked={task.completed}
+                          onChange={() => toggleTask(task.id)}
+                        />
+                        <span className={task.completed ? 'is-completed' : ''}>
+                          {task.title}
+                        </span>
+                      </label>
+                      <button
+                        className="delete-button"
+                        type="button"
+                        onClick={() => deleteTask(task.id)}
+                        aria-label={`Aufgabe "${task.title}" löschen`}
+                      >
+                        Löschen
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </section>
+        )}
+
+        {activePage === 'trackers' && (
+          <section className="task-card" aria-labelledby="tracker-title">
+            <p className="eyebrow">Deine Entwicklung</p>
+            <h1 id="tracker-title">Tracker</h1>
+            <p className="intro">
+              Hier entstehen später deine Tracker, Check-ins und Statistiken.
+            </p>
+            <p className="empty-state">
+              Noch keine Tracker angelegt.
+            </p>
+          </section>
+        )}
+
+        {activePage === 'game' && (
+          <section className="task-card" aria-labelledby="game-title">
+            <p className="eyebrow">Motivation</p>
+            <h1 id="game-title">Spielmodus</h1>
+            <p className="intro">
+              Wähle später Aufgaben per Zufall aus oder tritt gegen sie an.
+            </p>
+            <p className="empty-state">
+              Der Spielmodus kommt in einem späteren Schritt.
+            </p>
+          </section>
+        )}
+      </main>
+    </div>
   )
 }
 

@@ -1,3 +1,55 @@
+.app-layout {
+  min-height: 100vh;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 22px 20px 0;
+}
+
+.app-brand {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #172033;
+  font-size: 1.15rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.main-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.main-navigation button {
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  cursor: pointer;
+}
+
+.main-navigation button[aria-current='page'] {
+  border-color: #dbeafe;
+  background: #ffffff;
+  color: #1d4ed8;
+}
+
+.app-brand:focus-visible,
+.main-navigation button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .app-shell {
   min-height: 100vh;
   padding: 48px 20px;
@@ -99,6 +151,41 @@
   margin: 0;
   color: #172033;
   font-size: 1.1rem;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.summary-card {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.summary-card strong {
+  color: #172033;
+  font-size: 1.8rem;
+}
+
+.daily-preview {
+  margin-top: 30px;
+}
+
+.daily-preview h2 {
+  margin: 0 0 8px;
+  color: #172033;
+  font-size: 1.1rem;
+}
+
+.daily-preview p {
+  color: #64748b;
 }
 
 .export-button {
@@ -215,6 +302,22 @@
 }
 
 @media (max-width: 520px) {
+  .app-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 16px 0;
+  }
+
+  .main-navigation {
+    width: 100%;
+  }
+
+  .main-navigation button {
+    padding-inline: 9px;
+    font-size: 0.9rem;
+  }
+
   .app-shell {
     padding: 20px 12px;
   }
@@ -225,5 +328,10 @@
 
   .form-controls {
     flex-direction: column;
+  }
+
+  .data-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
