@@ -524,7 +524,9 @@ function App() {
                 <section className="filter-panel" aria-label="Aufgabenfilter">
                     <fieldset className="filter-group">
                     <legend>Kategorie</legend>
-                    <label>
+                    <label
+                      className={`filter-option${selectedCategories.length === taskCategories.length ? ' is-selected' : ''}`}
+                    >
                       <input
                         type="checkbox"
                         checked={selectedCategories.length === taskCategories.length}
@@ -539,7 +541,10 @@ function App() {
                       Alle
                     </label>
                     {taskCategories.map((category) => (
-                      <label key={category}>
+                      <label
+                        className={`filter-option${selectedCategories.includes(category) ? ' is-selected' : ''}`}
+                        key={category}
+                      >
                         <input
                           type="checkbox"
                           checked={selectedCategories.includes(category)}
@@ -561,7 +566,9 @@ function App() {
 
                     <fieldset className="filter-group">
                     <legend>Schwierigkeit</legend>
-                    <label>
+                    <label
+                      className={`filter-option${selectedDifficulties.length === difficultyOptions.length ? ' is-selected' : ''}`}
+                    >
                       <input
                         type="checkbox"
                         checked={selectedDifficulties.length === difficultyOptions.length}
@@ -576,7 +583,10 @@ function App() {
                       Alle
                     </label>
                     {difficultyOptions.map((difficulty) => (
-                      <label key={difficulty}>
+                      <label
+                        className={`filter-option${selectedDifficulties.includes(difficulty) ? ' is-selected' : ''}`}
+                        key={difficulty}
+                      >
                         <input
                           type="checkbox"
                           checked={selectedDifficulties.includes(difficulty)}
@@ -598,7 +608,9 @@ function App() {
 
                     <fieldset className="filter-group">
                     <legend>Zeit</legend>
-                    <label>
+                    <label
+                      className={`filter-option${maxPlannedMinutes === null ? ' is-selected' : ''}`}
+                    >
                       <input
                         type="radio"
                         name="planned-time-filter"
@@ -608,7 +620,10 @@ function App() {
                       Egal
                     </label>
                     {plannedTimeOptions.map((minutes) => (
-                      <label key={minutes}>
+                      <label
+                        className={`filter-option${maxPlannedMinutes === minutes ? ' is-selected' : ''}`}
+                        key={minutes}
+                      >
                         <input
                           type="radio"
                           name="planned-time-filter"
@@ -622,7 +637,9 @@ function App() {
 
                     <fieldset className="filter-group">
                     <legend>Fällig</legend>
-                    <label>
+                    <label
+                      className={`filter-option${dueDateFilter === 'today' ? ' is-selected' : ''}`}
+                    >
                       <input
                         type="radio"
                         name="due-date-filter"
@@ -631,7 +648,9 @@ function App() {
                       />
                       Bis heute
                     </label>
-                    <label>
+                    <label
+                      className={`filter-option${dueDateFilter === 'week' ? ' is-selected' : ''}`}
+                    >
                       <input
                         type="radio"
                         name="due-date-filter"
@@ -640,7 +659,9 @@ function App() {
                       />
                       Diese Woche
                     </label>
-                    <label>
+                    <label
+                      className={`filter-option${dueDateFilter === 'month' ? ' is-selected' : ''}`}
+                    >
                       <input
                         type="radio"
                         name="due-date-filter"
@@ -649,7 +670,9 @@ function App() {
                       />
                       Dieser Monat
                     </label>
-                    <label>
+                    <label
+                      className={`filter-option${dueDateFilter === 'all' ? ' is-selected' : ''}`}
+                    >
                       <input
                         type="radio"
                         name="due-date-filter"
